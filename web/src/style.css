@@ -113,6 +113,15 @@ label select {
   grid-template-columns: min(22rem, 100% - 2rem);
 }
 
+#demo {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
 header {
   display: flex;
   justify-content: space-between;

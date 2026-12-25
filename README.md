@@ -167,11 +167,22 @@ Os erros seguem o formato Problem Details (RFC 9457):
 
 ## Publicar
 
-O `compose.yaml` é só para uso local. Num servidor, usa a imagem do `Dockerfile` atrás de um proxy com HTTPS e define:
+O `compose.yaml` é só para uso local, porque os segredos dele são públicos.
+
+### Demo gratuita no Render e no Neon
+
+1. No [Neon](https://neon.com), cria um projeto com PostgreSQL 16 em Frankfurt. Em **Connect**, desliga **Connection pooling** e copia o endereço que começa por `postgresql://`. As migrações precisam de uma ligação direta.
+2. Abre [este repositório no Render](https://render.com/deploy?repo=https://github.com/rafaelgomesdevv/reservas-api) e cola o endereço em `ConnectionStrings__Database`. O resto vem do [`render.yaml`](render.yaml).
+
+No plano gratuito a aplicação adormece sem visitas e demora cerca de um minuto a acordar. Também não consegue enviar emails por SMTP: ficam na fila.
+
+### Noutro servidor
+
+Usa a imagem do `Dockerfile`, que responde na porta 8080, atrás de um proxy com HTTPS e define:
 
 | Variável | Valor |
 |---|---|
-| `ConnectionStrings__Database` | Ligação ao PostgreSQL |
+| `ConnectionStrings__Database` | Ligação ao PostgreSQL, em formato Npgsql ou como URL `postgresql://` |
 | `Jwt__Key` | Segredo aleatório com pelo menos 32 caracteres |
 | `Admin__Email`, `Admin__Password` | Primeira conta de administrador |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From` | Servidor de email. Sem `Smtp__Host`, os emails ficam na fila |

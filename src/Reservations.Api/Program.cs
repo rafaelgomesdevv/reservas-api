@@ -11,8 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Read when the context is built, so tests can point the app at their own database.
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
-    options.UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Database")
-        ?? throw new InvalidOperationException("Connection string 'Database' is not configured.")));
+    options.UseNpgsql(ConnectionStrings.FromUrl(
+        services.GetRequiredService<IConfiguration>().GetConnectionString("Database")
+        ?? throw new InvalidOperationException("Connection string 'Database' is not configured."))));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<DatabaseInitializer>();
@@ -60,5 +61,9 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference().AllowAnonymous();
 app.MapControllers();
+
+// Lets the panel show the demo account on the login page, and only when that account exists.
+app.MapGet("/api/demo", (IConfiguration configuration) => new { enabled = configuration.GetValue<bool>("SeedDemoData") })
+    .AllowAnonymous();
 
 app.Run();

@@ -188,6 +188,17 @@ loginForm.addEventListener('submit', (event) => {
   })();
 });
 
+find('#demo button').addEventListener('click', () => {
+  find<HTMLInputElement>('[name=email]', loginForm).value = 'staff@demo.example';
+  find<HTMLInputElement>('[name=password]', loginForm).value = 'demo-password';
+  loginForm.requestSubmit();
+});
+
+api
+  .isDemo()
+  .then((isDemo) => (find<HTMLElement>('#demo').hidden = !isDemo))
+  .catch(() => {}); // Only a convenience: the login form works without it.
+
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const button = find<HTMLButtonElement>('button', form);

@@ -1,0 +1,24 @@
+# Publishes the demo on Render's free plan. The database lives on Neon: see "Publicar" in the README.
+services:
+  - type: web
+    name: reservas-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    # A static page: checking the database here would stop Neon from going to sleep.
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ConnectionStrings__Database
+        sync: false # asked for when the service is created
+      - key: Jwt__Key
+        generateValue: true
+      - key: Admin__Email
+        value: admin@demo.example
+      - key: Admin__Password
+        generateValue: true
+      - key: SeedDemoData
+        value: "true"
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"

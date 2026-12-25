@@ -66,6 +66,7 @@ async function request<T>(path: string, body?: unknown, method = body ? 'POST' :
 }
 
 export const api = {
+  isDemo: async () => (await request<{ enabled: boolean }>('/demo')).enabled,
   login: (email: string, password: string) => request<Session>('/auth/login', { email, password }),
   restaurant: (id: number) => request<Restaurant>(`/restaurants/${id}`),
   restaurants: async () => (await request<{ items: Restaurant[] }>('/restaurants?pageSize=100')).items,
