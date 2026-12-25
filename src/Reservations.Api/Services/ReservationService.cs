@@ -36,11 +36,16 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
 
         var (startsAt, endsAt) = GetValidPeriod(table.Restaurant, request.StartsAt);
 
-        // Known gap: two simultaneous requests can both pass this check before either is saved.
-        // Closing it needs the database's help; see "Limitações conhecidas" in the README.
+        // Requests for the same table wait here for each other, so the check below sees every earlier
+        // reservation. The database constraint remains the guarantee for code that skips this lock;
+        // on its own it would work too, but simultaneous inserts could deadlock.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "Tables" WHERE "Id" = {table.Id} FOR NO KEY UPDATE""", ct);
+
         if (await Overlapping(startsAt, endsAt).AnyAsync(r => r.TableId == table.Id, ct))
         {
-            throw ApiException.Conflict($"Table {table.Number} is already reserved for that time.");
+            throw AlreadyReserved(table);
         }
 
         var reservation = new Reservation
@@ -53,7 +58,17 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
             Status = ReservationStatus.Confirmed
         };
         db.Reservations.Add(reservation);
-        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.IsExclusionViolation())
+        {
+            throw AlreadyReserved(table);
+        }
+
         return await GetAsync(reservation.Id, ct);
     }
 
@@ -168,6 +183,9 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
             ? customerId
             : throw ApiException.NotFound("Customer", customerId);
     }
+
+    private static ApiException AlreadyReserved(Table table) =>
+        ApiException.Conflict($"Table {table.Number} is already reserved for that time.");
 
     private void EnsureCanManage(int restaurantId)
     {

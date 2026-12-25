@@ -13,6 +13,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Lets the constraint against overlapping reservations compare table ids. EF Core cannot
+        // describe that constraint, so it is written in SQL in the PreventOverlaps migration.
+        modelBuilder.HasPostgresExtension("btree_gist");
+
         modelBuilder.Entity<Restaurant>(entity =>
         {
             entity.Property(r => r.Name).HasMaxLength(100);
