@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Reservations.Api.Domain;
+using Reservations.Api.Emails;
 
 namespace Reservations.Api.Data;
 
@@ -10,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,6 +54,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 OR ("Role" = 'Staff' AND "RestaurantId" IS NOT NULL AND "CustomerId" IS NULL)
                 OR ("Role" = 'Admin' AND "CustomerId" IS NULL AND "RestaurantId" IS NULL)
                 """));
+        });
+
+        modelBuilder.Entity<OutgoingEmail>(entity =>
+        {
+            entity.Property(e => e.To).HasMaxLength(254);
+            entity.Property(e => e.Subject).HasMaxLength(200);
+            entity.HasIndex(e => e.NextAttemptAt);
         });
 
         modelBuilder.Entity<Reservation>(entity =>

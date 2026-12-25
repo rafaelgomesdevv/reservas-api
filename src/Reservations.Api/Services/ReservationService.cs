@@ -3,6 +3,7 @@ using Reservations.Api.Auth;
 using Reservations.Api.Contracts;
 using Reservations.Api.Data;
 using Reservations.Api.Domain;
+using Reservations.Api.Emails;
 using Reservations.Api.Infrastructure;
 
 namespace Reservations.Api.Services;
@@ -27,7 +28,7 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
         var table = await db.Tables.Include(t => t.Restaurant).SingleOrDefaultAsync(t => t.Id == request.TableId, ct)
             ?? throw ApiException.NotFound("Table", request.TableId);
 
-        var customerId = await ResolveCustomerAsync(request, table.RestaurantId, ct);
+        var customer = await ResolveCustomerAsync(request, table.RestaurantId, ct);
 
         if (request.PartySize > table.Capacity)
         {
@@ -50,14 +51,15 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
 
         var reservation = new Reservation
         {
-            TableId = table.Id,
-            CustomerId = customerId,
+            Table = table,
+            Customer = customer,
             StartsAt = startsAt,
             EndsAt = endsAt,
             PartySize = request.PartySize,
             Status = ReservationStatus.Confirmed
         };
         db.Reservations.Add(reservation);
+        db.OutgoingEmails.Add(ReservationEmails.Confirmed(reservation, clock.GetUtcNow()));
 
         try
         {
@@ -75,7 +77,9 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
     /// <summary>Cancelling twice is harmless: the second call returns the same result.</summary>
     public async Task<ReservationResponse> CancelAsync(int id, CancellationToken ct)
     {
-        var reservation = await Visible().SingleOrDefaultAsync(r => r.Id == id, ct)
+        var reservation = await Visible()
+            .Include(r => r.Customer).Include(r => r.Table.Restaurant)
+            .SingleOrDefaultAsync(r => r.Id == id, ct)
             ?? throw ApiException.NotFound("Reservation", id);
 
         if (reservation.Status != ReservationStatus.Cancelled)
@@ -86,6 +90,7 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
             }
 
             reservation.Status = ReservationStatus.Cancelled;
+            db.OutgoingEmails.Add(ReservationEmails.Cancelled(reservation, clock.GetUtcNow()));
             await db.SaveChangesAsync(ct);
         }
 
@@ -165,7 +170,7 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
         _ => db.Reservations.Where(r => r.CustomerId == currentUser.CustomerId)
     };
 
-    private async Task<int> ResolveCustomerAsync(ReservationRequest request, int restaurantId, CancellationToken ct)
+    private async Task<Customer> ResolveCustomerAsync(ReservationRequest request, int restaurantId, CancellationToken ct)
     {
         if (currentUser.Role == UserRole.Customer)
         {
@@ -174,14 +179,12 @@ public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser
                 throw ApiException.Forbidden("Customers can only book for themselves.");
             }
 
-            return currentUser.CustomerId!.Value;
+            return await db.Customers.SingleAsync(c => c.Id == currentUser.CustomerId, ct);
         }
 
         EnsureCanManage(restaurantId);
         var customerId = request.CustomerId ?? throw ApiException.RuleBroken("Say which customer the reservation is for.");
-        return await db.Customers.AnyAsync(c => c.Id == customerId, ct)
-            ? customerId
-            : throw ApiException.NotFound("Customer", customerId);
+        return await db.Customers.FindAsync([customerId], ct) ?? throw ApiException.NotFound("Customer", customerId);
     }
 
     private static ApiException AlreadyReserved(Table table) =>

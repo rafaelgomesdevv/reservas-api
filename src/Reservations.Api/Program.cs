@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Reservations.Api.Auth;
 using Reservations.Api.Data;
+using Reservations.Api.Emails;
 using Reservations.Api.Infrastructure;
 using Reservations.Api.Services;
 using Scalar.AspNetCore;
@@ -21,11 +22,21 @@ builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddAuth();
 
+builder.Services.AddOptions<SmtpOptions>().BindConfiguration("Smtp");
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<EmailQueue>();
+if (!string.IsNullOrEmpty(builder.Configuration["Smtp:Host"]))
+{
+    builder.Services.AddHostedService<EmailWorker>();
+}
+
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecurityTransformer>());
+
+builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 
 var app = builder.Build();
 
@@ -36,10 +47,16 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// The staff panel, built from web/. Served before authentication: it holds no data until someone signs in.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference().AllowAnonymous();
 app.MapControllers();

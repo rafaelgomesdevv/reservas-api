@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Built from web/
+src/Reservations.Api/wwwroot/
+node_modules/
