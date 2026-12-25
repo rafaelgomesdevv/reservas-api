@@ -28,6 +28,31 @@ Contas de demonstração, todas com a palavra-passe `demo-password`:
 | `ana@demo.example` | Cliente: gere as suas próprias reservas, só pela API |
 | `admin@demo.example` | Cria restaurantes, mesas e funcionários |
 
+### Partilhar por um link temporário
+
+Cria um ficheiro `.env` na raiz do projeto, com valores teus. O Git ignora-o.
+
+```
+JWT_KEY=um-texto-aleatorio-com-pelo-menos-32-caracteres
+ADMIN_PASSWORD=outra-palavra-passe-so-tua
+```
+
+```bash
+docker compose -f compose.yaml -f compose.tunnel.yaml up --build -d
+```
+
+O endereço, terminado em `trycloudflare.com`, aparece aqui passados alguns segundos:
+
+```bash
+docker compose -f compose.yaml -f compose.tunnel.yaml logs tunnel
+```
+
+As contas `staff@demo.example` e `ana@demo.example` mantêm a palavra-passe pública. O link funciona enquanto o computador estiver ligado e muda de cada vez que o túnel arranca. Para o desligar e apagar os dados:
+
+```bash
+docker compose -f compose.yaml -f compose.tunnel.yaml down -v
+```
+
 ## O problema principal: reservas em simultâneo
 
 Verificar se a mesa está livre e só depois gravar parece correto, mas dois pedidos podem verificar ao mesmo tempo e gravar os dois. Na primeira versão, 20 pedidos simultâneos deram **6 reservas para a mesma mesa**.

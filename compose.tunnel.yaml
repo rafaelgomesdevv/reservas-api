@@ -1,0 +1,25 @@
+# Shares the demo through a temporary public link. See "Partilhar por um link temporário" in the README.
+# It has its own project name, and so its own empty database, and it opens no ports on this computer.
+name: reservas-tunnel
+
+services:
+  api:
+    ports: !reset []
+    environment:
+      # The values in compose.yaml are public: with them, anyone could sign in as administrator.
+      Jwt__Key: ${JWT_KEY:?Create the .env file described in the README}
+      Admin__Password: ${ADMIN_PASSWORD:?Create the .env file described in the README}
+      # Take the visitor's address from Cloudflare, so that login attempts are limited per visitor.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+
+  db:
+    ports: !reset []
+
+  mail:
+    ports: !reset []
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate --url http://api:8080
+    depends_on:
+      - api
