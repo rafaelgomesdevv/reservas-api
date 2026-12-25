@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: reservations
+          POSTGRES_PASSWORD: reservations
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U reservations" --health-interval 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
+      - run: dotnet build -c Release
+      - run: dotnet format --no-restore --verify-no-changes
+      - name: Check that the migrations match the model
+        run: dotnet ef migrations has-pending-model-changes --no-build --configuration Release -p src/Reservations.Api
+      - run: dotnet test -c Release --no-build
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --wait
+      - name: Check that the API and the panel answer
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+          curl --fail --silent --show-error http://localhost:8080/ | grep --quiet "Painel de reservas"
+      - if: failure()
+        run: docker compose logs

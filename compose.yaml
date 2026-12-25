@@ -1,5 +1,22 @@
-# Local development only: the password is public on purpose.
+# Runs everything on this computer. The passwords are public on purpose: do not deploy this file.
 services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ConnectionStrings__Database: Host=db;Database=reservations;Username=reservations;Password=reservations;GSS Encryption Mode=Disable
+      Jwt__Key: local-only-key-that-is-public-on-purpose
+      Admin__Email: admin@demo.example
+      Admin__Password: demo-password
+      SeedDemoData: "true"
+      Smtp__Host: mail
+      Smtp__Port: "1025"
+      Smtp__UseTls: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:16
     environment:
@@ -14,6 +31,13 @@ services:
       test: ["CMD-SHELL", "pg_isready -U reservations"]
       interval: 3s
       retries: 10
+
+  # Catches every email instead of delivering it. Read them at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   db-data:
