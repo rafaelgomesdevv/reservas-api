@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Painel de reservas</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="login" hidden>
+      <form id="login-form" class="card">
+        <h1>Painel de reservas</h1>
+        <label>Email <input name="email" type="email" autocomplete="username" required /></label>
+        <label>Palavra-passe <input name="password" type="password" autocomplete="current-password" required /></label>
+        <button>Entrar</button>
+        <p class="error" role="alert"></p>
+      </form>
+    </main>
+
+    <div id="panel" hidden>
+      <header>
+        <select id="restaurant" aria-label="Restaurante"></select>
+        <button id="logout" class="quiet">Sair</button>
+      </header>
+
+      <main class="columns">
+        <section>
+          <div class="day">
+            <button id="previous-day" class="quiet" aria-label="Dia anterior">‹</button>
+            <input id="date" type="date" aria-label="Dia" required />
+            <button id="next-day" class="quiet" aria-label="Dia seguinte">›</button>
+            <p id="summary" aria-live="polite"></p>
+          </div>
+          <p id="day-error" class="error" role="alert"></p>
+          <ul id="reservations"></ul>
+        </section>
+
+        <form id="new-reservation" class="card">
+          <h2>Nova reserva</h2>
+          <div class="pair">
+            <label>Hora <input name="time" type="time" value="20:00" required /></label>
+            <label>Pessoas <input name="partySize" type="number" min="1" max="50" value="2" required /></label>
+          </div>
+          <label>Mesa livre <select name="tableId" required></select></label>
+          <label>Email do cliente <input name="email" type="email" maxlength="254" required /></label>
+          <label>Nome <input name="name" maxlength="100" required /></label>
+          <label>Telefone <input name="phone" type="tel" maxlength="20" /></label>
+          <button>Reservar</button>
+          <p class="error" role="alert"></p>
+        </form>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
