@@ -150,9 +150,9 @@ function readSlot(): { startsAt: string; partySize: number } | null {
 
 let latestSearch = 0;
 
+/** Offers the smallest table that fits first, so big tables stay free for big groups. */
 async function showFreeTables(): Promise<void> {
   const search = ++latestSearch;
-  const selected = tableSelect.value;
   tableSelect.replaceChildren();
   const slot = readSlot();
   if (!slot) return;
@@ -164,7 +164,6 @@ async function showFreeTables(): Promise<void> {
       ? tables.map((t) => new Option(`Mesa ${t.number} (${t.capacity} lugares)`, String(t.id)))
       : [new Option('Nenhuma mesa livre', '')]),
   );
-  if (tables.some((t) => String(t.id) === selected)) tableSelect.value = selected;
 }
 
 loginForm.addEventListener('submit', (event) => {
