@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
     public DbSet<Table> Tables => Set<Table>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<User> Users => Set<User>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -30,6 +31,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(c => c.Email).HasMaxLength(254);
             entity.Property(c => c.Phone).HasMaxLength(20);
             entity.HasIndex(c => c.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.Property(u => u.Email).HasMaxLength(254);
+            entity.HasIndex(u => u.Email).IsUnique();
+            entity.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
+            entity.HasOne(u => u.Customer).WithOne().HasForeignKey<User>(u => u.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(u => u.Restaurant).WithMany().OnDelete(DeleteBehavior.Restrict);
+
+            // Each role carries exactly the link that its permissions depend on.
+            entity.ToTable(t => t.HasCheckConstraint("CK_Users_RoleLinks",
+                """
+                ("Role" = 'Customer' AND "CustomerId" IS NOT NULL AND "RestaurantId" IS NULL)
+                OR ("Role" = 'Staff' AND "RestaurantId" IS NOT NULL AND "CustomerId" IS NULL)
+                OR ("Role" = 'Admin' AND "CustomerId" IS NULL AND "RestaurantId" IS NULL)
+                """));
         });
 
         modelBuilder.Entity<Reservation>(entity =>

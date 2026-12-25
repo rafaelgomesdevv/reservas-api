@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Reservations.Api.Auth;
 using Reservations.Api.Contracts;
 using Reservations.Api.Data;
 using Reservations.Api.Domain;
@@ -6,22 +7,27 @@ using Reservations.Api.Infrastructure;
 
 namespace Reservations.Api.Services;
 
-public class ReservationService(AppDbContext db, TimeProvider clock)
+public class ReservationService(AppDbContext db, TimeProvider clock, CurrentUser currentUser)
 {
     private const int MaxDaysAhead = 365;
 
     public async Task<ReservationResponse> GetAsync(int id, CancellationToken ct) =>
-        ReservationResponse.From(await FindAsync(id, ct));
+        await Visible().Where(r => r.Id == id).Select(ReservationResponse.Projection).SingleOrDefaultAsync(ct)
+            ?? throw ApiException.NotFound("Reservation", id);
+
+    /// <summary>The caller's own reservations, latest first.</summary>
+    public async Task<PagedResponse<ReservationResponse>> ListMineAsync(PageRequest paging, CancellationToken ct) =>
+        await db.Reservations.Where(r => r.CustomerId == currentUser.CustomerId)
+            .OrderByDescending(r => r.StartsAt).ThenByDescending(r => r.Id)
+            .Select(ReservationResponse.Projection)
+            .ToPageAsync(paging, ct);
 
     public async Task<ReservationResponse> CreateAsync(ReservationRequest request, CancellationToken ct)
     {
         var table = await db.Tables.Include(t => t.Restaurant).SingleOrDefaultAsync(t => t.Id == request.TableId, ct)
             ?? throw ApiException.NotFound("Table", request.TableId);
 
-        if (!await db.Customers.AnyAsync(c => c.Id == request.CustomerId, ct))
-        {
-            throw ApiException.NotFound("Customer", request.CustomerId);
-        }
+        var customerId = await ResolveCustomerAsync(request, table.RestaurantId, ct);
 
         if (request.PartySize > table.Capacity)
         {
@@ -40,7 +46,7 @@ public class ReservationService(AppDbContext db, TimeProvider clock)
         var reservation = new Reservation
         {
             TableId = table.Id,
-            CustomerId = request.CustomerId,
+            CustomerId = customerId,
             StartsAt = startsAt,
             EndsAt = endsAt,
             PartySize = request.PartySize,
@@ -48,13 +54,15 @@ public class ReservationService(AppDbContext db, TimeProvider clock)
         };
         db.Reservations.Add(reservation);
         await db.SaveChangesAsync(ct);
-        return ReservationResponse.From(reservation);
+        return await GetAsync(reservation.Id, ct);
     }
 
     /// <summary>Cancelling twice is harmless: the second call returns the same result.</summary>
     public async Task<ReservationResponse> CancelAsync(int id, CancellationToken ct)
     {
-        var reservation = await FindAsync(id, ct);
+        var reservation = await Visible().SingleOrDefaultAsync(r => r.Id == id, ct)
+            ?? throw ApiException.NotFound("Reservation", id);
+
         if (reservation.Status != ReservationStatus.Cancelled)
         {
             if (reservation.StartsAt <= clock.GetUtcNow())
@@ -66,11 +74,12 @@ public class ReservationService(AppDbContext db, TimeProvider clock)
             await db.SaveChangesAsync(ct);
         }
 
-        return ReservationResponse.From(reservation);
+        return await GetAsync(id, ct);
     }
 
     public async Task<List<ReservationResponse>> ListForDayAsync(int restaurantId, DateOnly day, CancellationToken ct)
     {
+        EnsureCanManage(restaurantId);
         if (day.Year is < 2000 or > 2100)
         {
             throw ApiException.RuleBroken("The date must be between the years 2000 and 2100.");
@@ -78,11 +87,11 @@ public class ReservationService(AppDbContext db, TimeProvider clock)
 
         var restaurant = await FindRestaurantAsync(restaurantId, ct);
         var (from, to) = RestaurantClock.DayInUtc(day, restaurant.TimeZoneId);
-        var reservations = await db.Reservations.AsNoTracking()
+        return await db.Reservations
             .Where(r => r.Table.RestaurantId == restaurantId && r.StartsAt >= from && r.StartsAt < to)
             .OrderBy(r => r.StartsAt).ThenBy(r => r.Id)
+            .Select(ReservationResponse.Projection)
             .ToListAsync(ct);
-        return reservations.ConvertAll(ReservationResponse.From);
     }
 
     /// <summary>Free tables that fit the party, smallest first.</summary>
@@ -131,8 +140,42 @@ public class ReservationService(AppDbContext db, TimeProvider clock)
         db.Reservations.Where(r =>
             r.Status == ReservationStatus.Confirmed && r.StartsAt < endsAt && r.EndsAt > startsAt);
 
-    private async Task<Reservation> FindAsync(int id, CancellationToken ct) =>
-        await db.Reservations.FindAsync([id], ct) ?? throw ApiException.NotFound("Reservation", id);
+    /// <summary>
+    /// Reservations the caller may see. Others look like they do not exist, so ids reveal nothing.
+    /// </summary>
+    private IQueryable<Reservation> Visible() => currentUser.Role switch
+    {
+        UserRole.Admin => db.Reservations,
+        UserRole.Staff => db.Reservations.Where(r => r.Table.RestaurantId == currentUser.RestaurantId),
+        _ => db.Reservations.Where(r => r.CustomerId == currentUser.CustomerId)
+    };
+
+    private async Task<int> ResolveCustomerAsync(ReservationRequest request, int restaurantId, CancellationToken ct)
+    {
+        if (currentUser.Role == UserRole.Customer)
+        {
+            if (request.CustomerId is not null && request.CustomerId != currentUser.CustomerId)
+            {
+                throw ApiException.Forbidden("Customers can only book for themselves.");
+            }
+
+            return currentUser.CustomerId!.Value;
+        }
+
+        EnsureCanManage(restaurantId);
+        var customerId = request.CustomerId ?? throw ApiException.RuleBroken("Say which customer the reservation is for.");
+        return await db.Customers.AnyAsync(c => c.Id == customerId, ct)
+            ? customerId
+            : throw ApiException.NotFound("Customer", customerId);
+    }
+
+    private void EnsureCanManage(int restaurantId)
+    {
+        if (!currentUser.CanManage(restaurantId))
+        {
+            throw ApiException.Forbidden("You do not work at this restaurant.");
+        }
+    }
 
     private async Task<Restaurant> FindRestaurantAsync(int id, CancellationToken ct) =>
         await db.Restaurants.FindAsync([id], ct) ?? throw ApiException.NotFound("Restaurant", id);

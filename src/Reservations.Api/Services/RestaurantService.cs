@@ -8,11 +8,11 @@ namespace Reservations.Api.Services;
 
 public class RestaurantService(AppDbContext db)
 {
-    public async Task<List<RestaurantResponse>> ListAsync(CancellationToken ct)
-    {
-        var restaurants = await db.Restaurants.AsNoTracking().OrderBy(r => r.Name).ThenBy(r => r.Id).ToListAsync(ct);
-        return restaurants.ConvertAll(RestaurantResponse.From);
-    }
+    public async Task<PagedResponse<RestaurantResponse>> ListAsync(PageRequest paging, CancellationToken ct) =>
+        await db.Restaurants.OrderBy(r => r.Name).ThenBy(r => r.Id)
+            .Select(r => new RestaurantResponse(
+                r.Id, r.Name, r.TimeZoneId, r.OpensAt, r.ClosesAt, r.ReservationMinutes))
+            .ToPageAsync(paging, ct);
 
     public async Task<RestaurantResponse> GetAsync(int id, CancellationToken ct) =>
         RestaurantResponse.From(await FindAsync(id, ct));

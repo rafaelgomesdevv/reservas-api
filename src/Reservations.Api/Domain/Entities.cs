@@ -39,6 +39,29 @@ public class Customer
     public string? Phone { get; set; }
 }
 
+/// <summary>A login. Customers also have a <see cref="Domain.Customer"/>; staff belong to one restaurant.</summary>
+public class User
+{
+    public int Id { get; set; }
+
+    /// <summary>Stored in lower case so that uniqueness ignores casing.</summary>
+    public required string Email { get; set; }
+
+    public string PasswordHash { get; set; } = "";
+    public UserRole Role { get; set; }
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public int? RestaurantId { get; set; }
+    public Restaurant? Restaurant { get; set; }
+}
+
+public enum UserRole
+{
+    Customer,
+    Staff,
+    Admin
+}
+
 public class Reservation
 {
     public int Id { get; set; }

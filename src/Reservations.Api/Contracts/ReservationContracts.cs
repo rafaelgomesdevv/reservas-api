@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Reservations.Api.Domain;
 
 namespace Reservations.Api.Contracts;
@@ -7,7 +8,8 @@ public record ReservationRequest
 {
     public required int TableId { get; init; }
 
-    public required int CustomerId { get; init; }
+    /// <summary>Required for staff. Customers leave it out: they always book for themselves.</summary>
+    public int? CustomerId { get; init; }
 
     /// <summary>ISO 8601 with offset, e.g. 2027-03-12T20:00:00+00:00.</summary>
     public required DateTimeOffset StartsAt { get; init; }
@@ -17,8 +19,20 @@ public record ReservationRequest
 }
 
 public record ReservationResponse(
-    int Id, int TableId, int CustomerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int PartySize, ReservationStatus Status)
+    int Id,
+    int RestaurantId,
+    string RestaurantName,
+    int TableId,
+    int TableNumber,
+    int CustomerId,
+    string CustomerName,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    int PartySize,
+    ReservationStatus Status)
 {
-    public static ReservationResponse From(Reservation r) =>
-        new(r.Id, r.TableId, r.CustomerId, r.StartsAt, r.EndsAt, r.PartySize, r.Status);
+    /// <summary>An expression, so that the database only returns these columns.</summary>
+    public static readonly Expression<Func<Reservation, ReservationResponse>> Projection = r => new ReservationResponse(
+        r.Id, r.Table.RestaurantId, r.Table.Restaurant.Name, r.TableId, r.Table.Number,
+        r.CustomerId, r.Customer.Name, r.StartsAt, r.EndsAt, r.PartySize, r.Status);
 }

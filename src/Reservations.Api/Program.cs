@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Reservations.Api.Auth;
 using Reservations.Api.Data;
 using Reservations.Api.Infrastructure;
 using Reservations.Api.Services;
@@ -13,34 +14,34 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
         ?? throw new InvalidOperationException("Connection string 'Database' is not configured.")));
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<RestaurantService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddAuth();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecurityTransformer>());
 
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().RunAsync();
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-}
-else
-{
-    app.UseHttpsRedirection();
-}
-
+app.MapOpenApi().AllowAnonymous();
+app.MapScalarApiReference().AllowAnonymous();
 app.MapControllers();
 
 app.Run();

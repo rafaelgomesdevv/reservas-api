@@ -16,6 +16,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public static readonly DateTimeOffset Now = new(2027, 3, 1, 12, 0, 0, TimeSpan.Zero);
 
+    public const string AdminEmail = "admin@example.com";
+    public const string Password = "correct horse battery";
+
     private readonly string connectionString = new NpgsqlConnectionStringBuilder(
         Environment.GetEnvironmentVariable("TEST_DATABASE")
         ?? "Host=localhost;Port=5432;Username=reservations;Password=reservations")
@@ -25,9 +28,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // Development applies the migrations on startup, so the tests exercise them too.
-        builder.UseEnvironment("Development");
+        // The app applies its migrations on startup, so the tests exercise them too.
+        builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Database", connectionString);
+        builder.UseSetting("Jwt:Key", "a-key-that-only-exists-in-the-tests");
+        builder.UseSetting("Admin:Email", AdminEmail);
+        builder.UseSetting("Admin:Password", Password);
+        builder.UseSetting("LoginAttemptsPerMinute", "10000");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.ConfigureServices(services =>
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new StoppedClock())));

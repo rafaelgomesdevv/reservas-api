@@ -152,6 +152,50 @@ namespace Reservations.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Reservations.Api.Domain.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("RestaurantId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("RestaurantId");
+
+                    b.ToTable("Users", t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_RoleLinks", "(\"Role\" = 'Customer' AND \"CustomerId\" IS NOT NULL AND \"RestaurantId\" IS NULL)\nOR (\"Role\" = 'Staff' AND \"RestaurantId\" IS NOT NULL AND \"CustomerId\" IS NULL)\nOR (\"Role\" = 'Admin' AND \"CustomerId\" IS NULL AND \"RestaurantId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Reservations.Api.Domain.Reservation", b =>
                 {
                     b.HasOne("Reservations.Api.Domain.Customer", "Customer")
@@ -178,6 +222,23 @@ namespace Reservations.Api.Data.Migrations
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Restaurant");
+                });
+
+            modelBuilder.Entity("Reservations.Api.Domain.User", b =>
+                {
+                    b.HasOne("Reservations.Api.Domain.Customer", "Customer")
+                        .WithOne()
+                        .HasForeignKey("Reservations.Api.Domain.User", "CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Reservations.Api.Domain.Restaurant", "Restaurant")
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Restaurant");
                 });
