@@ -147,4 +147,27 @@ public class AccessTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(Enumerable.Repeat(HttpStatusCode.Unauthorized, 3).Append(HttpStatusCode.TooManyRequests), statuses);
     }
+
+    [Fact]
+    public async Task Login_attempts_are_counted_per_visitor_behind_a_proxy()
+    {
+        await using var limited = factory.WithWebHostBuilder(b => b
+            .UseSetting("LoginAttemptsPerMinute", "1")
+            .UseSetting("ClientAddressHeader", "CF-Connecting-IP"));
+        var client = limited.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await AttemptFrom("198.51.100.1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AttemptFrom("198.51.100.1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AttemptFrom("198.51.100.2"));
+
+        async Task<HttpStatusCode> AttemptFrom(string address)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+            {
+                Content = JsonContent.Create(new { email = "nobody@example.com", password = "wrong" })
+            };
+            request.Headers.Add("CF-Connecting-IP", address);
+            return (await client.SendAsync(request)).StatusCode;
+        }
+    }
 }

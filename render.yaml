@@ -20,5 +20,6 @@ services:
         generateValue: true
       - key: SeedDemoData
         value: "true"
-      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
-        value: "true"
+      # Render is behind Cloudflare, which always overwrites this header with the visitor's address.
+      - key: ClientAddressHeader
+        value: CF-Connecting-IP

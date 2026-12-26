@@ -10,7 +10,7 @@ services:
       Jwt__Key: ${JWT_KEY:?Create the .env file described in the README}
       Admin__Password: ${ADMIN_PASSWORD:?Create the .env file described in the README}
       # Take the visitor's address from Cloudflare, so that login attempts are limited per visitor.
-      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ClientAddressHeader: CF-Connecting-IP
 
   db:
     ports: !reset []

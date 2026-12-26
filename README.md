@@ -2,11 +2,13 @@
 
 API REST para reservar mesas, com um painel para os funcionários. Feita com C#, ASP.NET Core 10, Entity Framework Core, PostgreSQL e TypeScript.
 
-> **In English:** a restaurant reservations API with role-based access, a background email queue and a small staff panel. Its main guarantee is that two people can never book the same table for the same time, even with simultaneous requests. Code, comments and tests are in English.
+> **In English:** a restaurant reservations API with role-based access, a background email queue and a small staff panel. Its main guarantee is that two people can never book the same table for the same time, even with simultaneous requests. Code, comments and tests are in English. The [live demo](https://reservas-api-t293.onrender.com) may take a minute to wake up.
+
+**[Abrir a demo](https://reservas-api-t293.onrender.com)** e carregar em "Entrar como funcionário". O alojamento é gratuito: se estiver a dormir, demora cerca de um minuto a abrir. A documentação da API está em [/scalar](https://reservas-api-t293.onrender.com/scalar).
 
 ![Painel com as reservas de um dia e o formulário de nova reserva](docs/painel.png)
 
-## Experimentar
+## Experimentar no teu computador
 
 Só precisas do Docker:
 
@@ -163,7 +165,7 @@ Os erros seguem o formato Problem Details (RFC 9457):
 
 - **Os emails de registo não são confirmados.** Por isso, quem já foi registado por um funcionário não consegue criar conta com o mesmo email: ligar as duas coisas sem confirmação daria acesso a dados de outra pessoa.
 - **O token dura 60 minutos e não pode ser revogado antes disso.** Para produção faltariam tokens de renovação.
-- **O limite de tentativas de login é por endereço IP e por instância.** Atrás de um proxy é preciso ativar `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, ou todos os utilizadores contam como um só.
+- **O limite de tentativas de login é por endereço IP e por instância.** Com várias instâncias, cada uma faz a sua contagem.
 
 ## Publicar
 
@@ -185,6 +187,7 @@ Usa a imagem do `Dockerfile`, que responde na porta 8080, atrás de um proxy com
 | `ConnectionStrings__Database` | Ligação ao PostgreSQL, em formato Npgsql ou como URL `postgresql://` |
 | `Jwt__Key` | Segredo aleatório com pelo menos 32 caracteres |
 | `Admin__Email`, `Admin__Password` | Primeira conta de administrador |
+| `ClientAddressHeader` | Cabeçalho onde o proxy põe o endereço do visitante, como `CF-Connecting-IP` na Cloudflare. Sem ele, todos contam como um só no limite de tentativas. Usa apenas um que o proxy substitua sempre, ou qualquer pessoa o pode falsificar |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From` | Servidor de email. Sem `Smtp__Host`, os emails ficam na fila |
 
 As migrações são aplicadas no arranque.

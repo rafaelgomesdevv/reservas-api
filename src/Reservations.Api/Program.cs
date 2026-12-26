@@ -46,6 +46,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().RunAsync();
 }
 
+app.UseClientAddressHeader();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
